@@ -13,11 +13,16 @@ function mapDepartment(item: Awaited<ReturnType<typeof getRawDepartment>>): Port
     facts: item.facts.map((fact) => ({ id: fact.id, iconKey: fact.iconKey, title: fact.title, body: fact.body })),
     media: item.media.map((media) => ({ id: media.id, title: media.title, description: media.description, kind: media.kind, mimeType: media.mimeType, url: `/api/portal/media/${media.id}` })),
     scenario: item.scenario ? {
-      title: item.scenario.title, description: item.scenario.description, emergencyTitle: item.scenario.emergencyTitle, emergencyBody: item.scenario.emergencyBody,
+      title: item.scenario.title, description: item.scenario.description, welcomeText: item.scenario.welcomeText, emergencyTitle: item.scenario.emergencyTitle, emergencyBody: item.scenario.emergencyBody,
       steps: item.scenario.steps.map((step) => ({
         id: step.id,
         title: step.title,
         description: step.description,
+        sourceKey: step.sourceKey,
+        isAuxiliary: step.isAuxiliary,
+        isFeedback: step.isFeedback,
+        videoMediaId: step.videoMediaId,
+        videoUrl: step.videoMedia?.status === PublicationStatus.PUBLISHED ? `/api/portal/media/${step.videoMedia.id}` : null,
         actions: step.actions.map((action) => ({
           id: action.id,
           title: action.title,
@@ -38,7 +43,7 @@ async function getRawDepartment() {
       head: true, reference: true,
       facts: { orderBy: { sortOrder: "asc" } },
       media: { where: { status: PublicationStatus.PUBLISHED }, orderBy: { sortOrder: "asc" } },
-      scenario: { where: { status: PublicationStatus.PUBLISHED }, include: { steps: { orderBy: { sortOrder: "asc" }, include: { actions: { orderBy: { sortOrder: "asc" } } } } } },
+      scenario: { where: { status: PublicationStatus.PUBLISHED }, include: { steps: { orderBy: { sortOrder: "asc" }, include: { videoMedia: true, actions: { orderBy: { sortOrder: "asc" } } } } } },
     },
   });
 }
@@ -52,7 +57,7 @@ export async function getPublishedPortal() {
       head: true, reference: true,
       facts: { orderBy: { sortOrder: "asc" } },
       media: { where: { status: PublicationStatus.PUBLISHED }, orderBy: { sortOrder: "asc" } },
-      scenario: { where: { status: PublicationStatus.PUBLISHED }, include: { steps: { orderBy: { sortOrder: "asc" }, include: { actions: { orderBy: { sortOrder: "asc" } } } } } },
+      scenario: { where: { status: PublicationStatus.PUBLISHED }, include: { steps: { orderBy: { sortOrder: "asc" }, include: { videoMedia: true, actions: { orderBy: { sortOrder: "asc" } } } } } },
     },
   });
   return departments.map((item) => mapDepartment(item as Awaited<ReturnType<typeof getRawDepartment>>));
