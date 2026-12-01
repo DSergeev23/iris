@@ -176,10 +176,9 @@ test("подтверждения действий открываются вну�
   assert.match(adminActionDialog, /event\.target === event\.currentTarget/);
 });
 
-test("публикация сценария проверяет основные этапы от стартового", () => {
+test("публикация сценария проверяет достижимость всех этапов от стартового", () => {
   assert.match(scenarioReadiness, /orderBy: \{ sortOrder: "asc" \}/);
-  assert.match(scenarioReadiness, /const primarySteps = scenario\.steps\.filter\(\(step\) => !step\.isAuxiliary\)/);
-  assert.match(scenarioReadiness, /const reachableStepIds = new Set\(\[primarySteps\[0\]\.id\]\)/);
+  assert.match(scenarioReadiness, /const reachableStepIds = new Set\(\[scenario\.steps\[0\]\.id\]\)/);
   assert.match(scenarioReadiness, /action\.kind !== ScenarioActionKind\.STEP/);
   assert.match(scenarioReadiness, /свяжите со стартовым этапом/);
   assert.match(adminPage, /Стартовый этап/);

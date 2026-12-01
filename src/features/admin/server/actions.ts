@@ -45,7 +45,6 @@ const scenarioSchema = z.object({
   scenarioId: idSchema,
   title: z.string().trim().min(2).max(180),
   description: z.string().trim().max(2000),
-  welcomeText: z.string().trim().max(2000),
   emergencyTitle: z.string().trim().min(2).max(180),
   emergencyBody: z.string().trim().max(3000),
 });
@@ -54,15 +53,11 @@ const stepSchema = z.object({
   stepId: idSchema.optional(),
   title: z.string().trim().min(2).max(180),
   description: z.string().trim().max(2000),
-  sourceKey: z.string().trim().max(100),
-  isAuxiliary: z.boolean(),
-  isFeedback: z.boolean(),
-  videoMediaId: idSchema.optional(),
 });
 const actionSchema = z.object({
   stepId: idSchema,
   actionId: idSchema.optional(),
-  title: z.string().trim().min(1).max(180),
+  title: z.string().trim().min(2).max(180),
   body: z.string().trim().max(2000),
   actionLabel: z.string().trim().min(1).max(80),
   kind: z.nativeEnum(ScenarioActionKind),
@@ -80,25 +75,6 @@ async function ensurePublishedScenarioReadiness(scenario: { id: string; status: 
 function optionalId(value: FormDataEntryValue | null) {
   const normalized = typeof value === "string" ? value.trim() : "";
   return normalized || undefined;
-}
-
-function stepInput(formData: FormData) {
-  return {
-    scenarioId: formData.get("scenarioId"),
-    stepId: optionalId(formData.get("stepId")),
-    title: formData.get("title"),
-    description: formData.get("description"),
-    sourceKey: formData.get("sourceKey") ?? "",
-    isAuxiliary: formData.has("isAuxiliary"),
-    isFeedback: formData.has("isFeedback"),
-    videoMediaId: optionalId(formData.get("videoMediaId")),
-  };
-}
-
-async function validateStepVideo(departmentId: string, videoMediaId?: string) {
-  if (!videoMediaId) return;
-  const media = await db.mediaItem.findUnique({ where: { id: videoMediaId }, select: { departmentId: true, kind: true } });
-  if (!media || media.departmentId !== departmentId || media.kind !== "VIDEO") throw new ValidationError("Выберите видео этого отделения.");
 }
 
 function departmentIdFrom(formData: FormData) {
@@ -553,14 +529,13 @@ export async function deleteScenarioAction(formData: FormData) {
 
 export async function addScenarioStepAction(formData: FormData) {
   const admin = await requireAdmin();
-  const parsed = stepSchema.omit({ stepId: true }).safeParse(stepInput(formData));
+  const parsed = stepSchema.omit({ stepId: true }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) adminRedirect(undefined, "error", "Укажите название этапа.", "scenario");
   try {
     const scenario = await requireScenarioWrite(admin, parsed.data.scenarioId);
-    await validateStepVideo(scenario.departmentId, parsed.data.videoMediaId);
     const createdStep = await db.$transaction(async (tx) => {
       const maxOrder = await tx.scenarioStep.aggregate({ where: { scenarioId: scenario.id }, _max: { sortOrder: true } });
-      const step = await tx.scenarioStep.create({ data: { ...parsed.data, videoMediaId: parsed.data.videoMediaId ?? null, sortOrder: (maxOrder._max.sortOrder ?? -1) + 1 } });
+      const step = await tx.scenarioStep.create({ data: { ...parsed.data, sortOrder: (maxOrder._max.sortOrder ?? -1) + 1 } });
       await ensurePublishedScenarioReadiness(scenario, tx);
       return step;
     });
@@ -573,16 +548,12 @@ export async function addScenarioStepAction(formData: FormData) {
 
 export async function updateScenarioStepAction(formData: FormData) {
   const admin = await requireAdmin();
-  const parsed = stepSchema.required({ stepId: true }).safeParse(stepInput(formData));
+  const parsed = stepSchema.required({ stepId: true }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) adminRedirect(undefined, "error", "Проверьте данные этапа.", "scenario", undefined, idSchema.safeParse(formData.get("stepId")).success ? String(formData.get("stepId")) : undefined);
   try {
     const step = await requireScenarioStepWrite(admin, parsed.data.stepId);
     if (step.scenarioId !== parsed.data.scenarioId) throw new ValidationError("Этап не относится к выбранному сценарию.");
-    await validateStepVideo(step.scenario.departmentId, parsed.data.videoMediaId);
-    await db.$transaction(async (tx) => {
-      await tx.scenarioStep.update({ where: { id: step.id }, data: { title: parsed.data.title, description: parsed.data.description, sourceKey: parsed.data.sourceKey, isAuxiliary: parsed.data.isAuxiliary, isFeedback: parsed.data.isFeedback, videoMediaId: parsed.data.videoMediaId ?? null } });
-      await ensurePublishedScenarioReadiness(step.scenario, tx);
-    });
+    await db.scenarioStep.update({ where: { id: step.id }, data: { title: parsed.data.title, description: parsed.data.description } });
     refreshContent();
     adminRedirect(step.scenario.departmentId, "notice", "Этап сохранён.", "scenario", `step:${step.id}`, step.id);
   } catch (error) {
@@ -788,8 +759,7 @@ export async function toggleMediaPublicationAction(formData: FormData) {
       if (status.data === PublicationStatus.PUBLISHED && current.department.status !== PublicationStatus.PUBLISHED) throw new ValidationError("Сначала опубликуйте отделение. После этого можно опубликовать материал.");
       if (status.data !== PublicationStatus.PUBLISHED) {
         const incomingPublishedActions = await tx.scenarioAction.count({ where: { targetMediaId: media.id, step: { scenario: { status: PublicationStatus.PUBLISHED } } } });
-        const publishedVideoSteps = await tx.scenarioStep.count({ where: { videoMediaId: media.id, scenario: { status: PublicationStatus.PUBLISHED } } });
-        if (incomingPublishedActions || publishedVideoSteps) throw new ValidationError("Материал используется в опубликованном сценарии. Сначала скройте сценарий или уберите связь с материалом.");
+        if (incomingPublishedActions) throw new ValidationError("На этот материал ведёт опубликованный сценарий. Сначала скройте сценарий или перенастройте кнопку.");
       }
       await tx.mediaItem.update({ where: { id: media.id }, data: { status: status.data } });
       await tx.auditLog.create({ data: { adminUserId: admin.id, entityType: "media_item", entityId: media.id, action: "publication", payload: { status: status.data } } });
@@ -814,8 +784,7 @@ export async function archiveMediaItemAction(formData: FormData) {
     const restoring = media.status === PublicationStatus.ARCHIVED;
     if (!restoring) {
       const incomingActions = await db.scenarioAction.count({ where: { targetMediaId: media.id } });
-      const videoSteps = await db.scenarioStep.count({ where: { videoMediaId: media.id } });
-      if (incomingActions || videoSteps) throw new ValidationError("Материал используется в сценарии. Сначала удалите или перенастройте связь с ним.");
+      if (incomingActions) throw new ValidationError("На этот материал ведёт кнопка сценария. Сначала удалите или перенастройте её.");
     }
     await db.mediaItem.update({ where: { id: media.id }, data: { status: restoring ? PublicationStatus.DRAFT : PublicationStatus.ARCHIVED } });
     await db.auditLog.create({ data: { adminUserId: admin.id, entityType: "media_item", entityId: media.id, action: restoring ? "restore" : "archive" } });
@@ -842,13 +811,12 @@ export async function deleteMediaItemAction(formData: FormData) {
       if (current.status === PublicationStatus.DRAFT) await requireDeletableDepartment(tx, current.departmentId);
       else if (current.status !== PublicationStatus.ARCHIVED) throw new ValidationError("Сначала переместите материал в архив.");
       const references = await tx.scenarioAction.count({ where: { targetMediaId: mediaId.data } });
-      const videoSteps = await tx.scenarioStep.count({ where: { videoMediaId: mediaId.data } });
       await tx.scenarioAction.deleteMany({ where: { targetMediaId: mediaId.data } });
       const result = await tx.mediaItem.deleteMany({ where: { id: mediaId.data, departmentId: current.departmentId, status: current.status } });
       if (!result.count) throw new ValidationError("Материал уже изменён. Обновите страницу.");
-      const scenario = references || videoSteps ? await tx.scenario.updateMany({ where: { departmentId: current.departmentId, status: PublicationStatus.PUBLISHED }, data: { status: PublicationStatus.DRAFT } }) : { count: 0 };
+      const scenario = references ? await tx.scenario.updateMany({ where: { departmentId: current.departmentId, status: PublicationStatus.PUBLISHED }, data: { status: PublicationStatus.DRAFT } }) : { count: 0 };
       const keys = [current.storageObjectKey, current.posterObjectKey].filter((key): key is string => Boolean(key));
-      await tx.auditLog.create({ data: { adminUserId: admin.id, entityType: "media_item", entityId: mediaId.data, action: "delete", payload: { status: current.status, storageObjectKeys: keys, removedActions: references, detachedVideoSteps: videoSteps } } });
+      await tx.auditLog.create({ data: { adminUserId: admin.id, entityType: "media_item", entityId: mediaId.data, action: "delete", payload: { status: current.status, storageObjectKeys: keys, removedActions: references } } });
       return { keys, references, demoted: Boolean(scenario.count) };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     const failed = await removeStoredFiles(keys);

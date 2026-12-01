@@ -24,7 +24,6 @@ enum ScenarioActionKind {
   MEDIA
   EMERGENCY
   INFORMATION
-  RESTART
 }
 
 model AdminUser {
@@ -120,7 +119,6 @@ model Scenario {
   departmentId   String            @unique @map("department_id") @db.Uuid
   title          String
   description    String            @default("")
-  welcomeText    String            @default("") @map("welcome_text")
   emergencyTitle String            @default("Нужна срочная помощь?") @map("emergency_title")
   emergencyBody  String            @default("") @map("emergency_body")
   status         PublicationStatus @default(DRAFT)
@@ -137,17 +135,12 @@ model ScenarioStep {
   scenarioId      String           @map("scenario_id") @db.Uuid
   title           String
   description     String           @default("")
-  sourceKey       String           @default("") @map("source_key")
-  isAuxiliary     Boolean          @default(false) @map("is_auxiliary")
-  isFeedback      Boolean          @default(false) @map("is_feedback")
-  videoMediaId    String?          @map("video_media_id") @db.Uuid
   sortOrder       Int              @default(0) @map("sort_order")
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   scenario        Scenario         @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
   actions         ScenarioAction[] @relation("ActionSourceStep")
   targetedBy      ScenarioAction[] @relation("ActionTargetStep")
-  videoMedia      MediaItem?        @relation("ScenarioStepVideo", fields: [videoMediaId], references: [id], onDelete: SetNull)
 
   @@unique([scenarioId, sortOrder])
   @@map("scenario_steps")
@@ -191,7 +184,6 @@ model MediaItem {
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   department       Department         @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   scenarioActions  ScenarioAction[]
-  scenarioVideoSteps ScenarioStep[] @relation("ScenarioStepVideo")
 
   @@index([departmentId, status, sortOrder])
   @@map("media_items")

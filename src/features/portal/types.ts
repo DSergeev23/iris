@@ -10,18 +10,12 @@ export type PortalDepartment = {
   scenario: {
     title: string;
     description: string;
-    welcomeText?: string;
     emergencyTitle: string;
     emergencyBody: string;
     steps: Array<{
       id: string;
       title: string;
       description: string;
-      sourceKey?: string;
-      isAuxiliary?: boolean;
-      isFeedback?: boolean;
-      videoMediaId?: string | null;
-      videoUrl?: string | null;
       actions: Array<{
         id: string;
         title: string;
