@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ИРИС — Информационный Ресурс Инновационного Стационара</title>
+<meta name="description" content="ИРИС — информационный ресурс ГКБ №1 им. Н.И. Пирогова. Не заменяет консультацию врача.">
+<style>
+  /* ==== КОНФИГ: ссылка на чат бота (iframe) ==== */
+  /* Замените значение data-bot-url ниже на URL вашего чат-виджета */
+
+  :root {
+    --indigo:      #2c3b8f;
+    --indigo-deep: #1f2a6b;
+    --peri:        #6b7ccf;
+    --lavender:    #eef0fb;
+    --lavender-2:  #f7f8fe;
+    --teal:        #5f9a94;
+    --ink:         #1c2140;
+    --muted:       #6a6f88;
+    --line:        #e4e7f5;
+    --white:       #ffffff;
+    --radius:      20px;
+    --shadow:      0 18px 50px rgba(44,59,143,.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: -apple-system, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(1200px 600px at 80% -10%, var(--lavender) 0%, var(--white) 55%);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ---- Header ---- */
+  header {
+    padding: 28px 0 8px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    color: var(--indigo);
+    font-size: 15px;
+  }
+  .brand .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--teal);
+    flex: none;
+  }
+
+  /* ---- Hero ---- */
+  .hero {
+    text-align: center;
+    padding: 40px 0 48px;
+  }
+  .logo {
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+    margin: 0 auto 8px;
+    display: block;
+  }
+  .eyebrow {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 14px;
+  }
+  h1 {
+    font-size: clamp(30px, 7vw, 52px);
+    line-height: 1.06;
+    font-weight: 700;
+    color: var(--indigo-deep);
+    letter-spacing: -.01em;
+  }
+  h1 .sub {
+    display: block;
+    font-size: clamp(15px, 3.4vw, 20px);
+    font-weight: 500;
+    color: var(--muted);
+    margin-top: 16px;
+    letter-spacing: 0;
+  }
+  .hospital {
+    margin-top: 22px;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .hospital strong { color: var(--indigo); font-weight: 600; }
+
+  /* ---- CTA ---- */
+  .cta {
+    margin-top: 34px;
+  }
+  .btn {
+    appearance: none;
+    border: none;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    font-size: 17px;
+    color: var(--white);
+    background: linear-gradient(135deg, var(--indigo) 0%, var(--peri) 100%);
+    padding: 16px 40px;
+    border-radius: 999px;
+    box-shadow: 0 12px 30px rgba(44,59,143,.28);
+    transition: transform .18s ease, box-shadow .18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(44,59,143,.34); }
+  .btn:active { transform: translateY(0); }
+  .btn svg { width: 20px; height: 20px; }
+
+  /* ---- Disclaimer ---- */
+  .disclaimer {
+    margin: 44px auto 0;
+    max-width: 560px;
+    background: var(--lavender-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .disclaimer .ic {
+    flex: none;
+    width: 22px; height: 22px;
+    color: var(--teal);
+    margin-top: 2px;
+  }
+  .disclaimer p {
+    font-size: 14.5px;
+    color: var(--muted);
+  }
+  .disclaimer strong { color: var(--ink); font-weight: 600; }
+
+  /* ---- Footer ---- */
+  footer {
+    text-align: center;
+    padding: 56px 0 40px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* ---- Modal ---- */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(28,33,64,.55);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity .22s ease;
+  }
+  .modal-overlay.open { display: flex; opacity: 1; }
+
+  .modal {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    height: min(80vh, 680px);
+    background: var(--white);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    transform: translateY(14px) scale(.98);
+    transition: transform .22s ease;
+  }
+  .modal-overlay.open .modal { transform: translateY(0) scale(1); }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    background: linear-gradient(135deg, var(--indigo) 0%, var(--peri) 100%);
+    color: var(--white);
+    flex: none;
+  }
+  .modal-head .title { font-weight: 600; font-size: 15px; }
+  .modal-head .title small { display:block; font-weight: 400; font-size: 12px; opacity: .82; }
+  .modal-head .close {
+    margin-left: auto;
+    appearance: none; border: none; cursor: pointer;
+    background: rgba(255,255,255,.18);
+    color: var(--white);
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    font-size: 18px; line-height: 1;
+    display: grid; place-items: center;
+    transition: background .15s ease;
+  }
+  .modal-head .close:hover { background: rgba(255,255,255,.32); }
+  .modal-badge {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: rgba(255,255,255,.16);
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 13px; letter-spacing: .02em;
+    flex: none;
+  }
+
+  .modal-body { flex: 1; position: relative; background: var(--lavender-2); }
+  .modal-body iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+  /* Заглушка, когда URL бота не задан */
+  .modal-placeholder {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; padding: 32px; gap: 12px;
+    color: var(--muted);
+  }
+  .modal-placeholder .big { font-size: 34px; }
+  .modal-placeholder code {
+    background: var(--lavender); color: var(--indigo);
+    padding: 2px 7px; border-radius: 6px; font-size: 13px;
+  }
+
+  body.no-scroll { overflow: hidden; }
+
+  @media (max-width: 520px) {
+    header { padding-top: 20px; }
+    .hero { padding: 24px 0 36px; }
+    .disclaimer { padding: 16px 18px; }
+    .btn { width: 100%; justify-content: center; }
+    .modal { height: 88vh; max-width: 100%; border-radius: 18px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="wrap">
+    <header>
+      <div class="brand"><span class="dot"></span>ГКБ №1 им. Н.И. Пирогова</div>
+    </header>
+
+    <main class="hero">
+      <img class="logo" src="assets/iris-logo.jpg" alt="ИРИС — акварельный ирис, символ ресурса">
+
+      <h1>ИРИС
+        <span class="sub">Информационный Ресурс Инновационного Стационара</span>
+      </h1>
+
+      <p class="hospital">
+        Ресурс <strong>Городской клинической больницы №1 им. Н.И. Пирогова</strong>
+      </p>
+
+      <div class="cta">
+        <button class="btn" id="openBot"
+                data-bot-url="bot.html"
+                aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Открыть ИРИС
+        </button>
+      </div>
+
+      <div class="disclaimer">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <p><strong>Информационный ресурс.</strong> Не заменяет консультацию врача. Приведённые сведения носят справочный характер — при вопросах о здоровье обратитесь к специалисту.</p>
+      </div>
+    </main>
+
+    <footer>
+      © <span id="year"></span> ГКБ №1 им. Н.И. Пирогова · ИРИС
+    </footer>
+  </div>
+
+  <!-- Модальное окно с ботом -->
+  <div class="modal-overlay" id="botModal" role="dialog" aria-modal="true" aria-label="ИРИС — чат">
+    <div class="modal">
+      <div class="modal-head">
+        <span class="modal-badge">И</span>
+        <span class="title">ИРИС<small>Информационный ресурс</small></span>
+        <button class="close" id="closeBot" aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <!-- iframe вставляется скриптом при открытии -->
+        <div class="modal-placeholder" id="placeholder">
+          <span class="big">💬</span>
+          <p>Чат бота откроется здесь.<br>Укажите ссылку в атрибуте <code>data-bot-url</code> кнопки «Открыть ИРИС».</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    const openBtn   = document.getElementById('openBot');
+    const overlay   = document.getElementById('botModal');
+    const closeBtn  = document.getElementById('closeBot');
+    const body      = document.getElementById('modalBody');
+    const BOT_URL   = openBtn.getAttribute('data-bot-url').trim();
+    let   loaded    = false;
+
+    function openModal() {
+      overlay.classList.add('open');
+      document.body.classList.add('no-scroll');
+      // Ленивая загрузка iframe только при первом открытии
+      if (BOT_URL && !loaded) {
+        const frame = document.createElement('iframe');
+        frame.src = BOT_URL;
+        frame.title = 'ИРИС — чат';
+        frame.allow = 'clipboard-write; microphone';
+        body.innerHTML = '';
+        body.appendChild(frame);
+        loaded = true;
+      } else {
+        var frame2 = body.querySelector('iframe');
+        if (frame2) {
+          try {
+            frame2.contentDocument.querySelectorAll('video[data-saved-src]').forEach(function(v){
+              v.setAttribute('src', v.getAttribute('data-saved-src'));
+              v.removeAttribute('data-saved-src');
+              v.load();
+            });
+          } catch (e) {}
+        }
+      }
+      closeBtn.focus();
+    }
+    function closeModal() {
+      overlay.classList.remove('open');
+      document.body.classList.remove('no-scroll');
+      var frame = body.querySelector('iframe');
+      if (frame) {
+        try {
+          frame.contentDocument.querySelectorAll('video').forEach(function(v){
+            v.pause();
+            try { v.currentTime = 0; } catch (e) {}
+            var src = v.currentSrc || v.getAttribute('src');
+            if (src) { v.setAttribute('data-saved-src', src); v.removeAttribute('src'); v.load(); }
+          });
+        } catch (e) {}
+      }
+    }
+
+    openBtn.addEventListener('click', openModal);
+    closeBtn.addEventListener('click', closeModal);
+    overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal(); });
+  </script>
+
+</body>
+</html>

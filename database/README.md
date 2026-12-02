@@ -4,9 +4,20 @@ The production schema is managed by Prisma rather than hand-run SQL:
 
 - [`../prisma/schema.prisma`](../prisma/schema.prisma) is the readable data model.
 - [`../prisma/migrations/20260805120000_initial/migration.sql`](../prisma/migrations/20260805120000_initial/migration.sql) is the versioned migration for Timeweb PostgreSQL.
-- `npm run db:seed` creates the three example departments only if the database is completely empty.
+- [`../data/mvp-rehabilitation/manifest.json`](../data/mvp-rehabilitation/manifest.json) records the verified snapshot of the single rehabilitation scenario and its media.
 
-Do not execute a hand-written schema in the Timeweb panel. Apply the versioned Prisma migrations with `npm run db:migrate` as an explicit deployment step when a release contains database changes. The application startup command is only `npm start`; migrations and data bootstrap do not run inside the web-container startup loop.
+Do not execute a hand-written schema in the Timeweb panel. Apply the versioned Prisma migrations with `npm run db:migrate` as an explicit deployment step when a release contains database changes. The application startup command is only `npm start`; migrations and content import do not run inside the web-container startup loop.
+
+## Rehabilitation MVP import
+
+The archive contains one patient scenario. The source copy in `data/mvp-rehabilitation/` has 48 screen records, eight unique videos, and two byte-identical logo images. The patient route reaches 42 screens and uses 94 original buttons. Five additional source screens remain available as auxiliary steps; the three without buttons receive a return action. The survey is displayed, but names, ratings, and comments are not sent to or stored in PostgreSQL.
+
+1. Run `npm run import:mvp:check` to verify every copied file against the manifest and check the route and media inventory.
+2. Deploy the application code and media snapshot, then run `npm run db:migrate` against the intended database.
+3. Run `npm run import:mvp:apply` in an environment with `DATABASE_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY` set to the intended Timeweb resources.
+4. Open `/portal` and `/admin` to verify the single published «Реабилитация» department, every screen transition, and video playback. Verify `/portal?department=early-medical-rehabilitation` if an existing QR code uses that slug.
+
+The apply command uploads and verifies the eight videos and one logo first. It then replaces all department content in one database transaction, records the previous metadata in an audit event, verifies the resulting counts, and removes old department media objects from S3. Keep a database/S3 backup before running it: replacing the content and removing old objects is destructive. If the same verified snapshot is already installed, the command makes no changes. The reference `privacy.html` is not served because its legal text is an unapproved template.
 
 ## First administrator
 

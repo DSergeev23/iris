@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { PublicationStatus } from "@prisma/client";
+import { MediaKind, PublicationStatus } from "@prisma/client";
 import {
   ArrowDown,
   ArrowUp,
   Building2,
-  DatabaseZap,
   FileText,
   LogOut,
   Plus,
@@ -23,7 +22,6 @@ import {
   archiveDepartmentAction,
   archiveMediaItemAction,
   archiveScenarioAction,
-  bootstrapInitialContentAction,
   createDepartmentAction,
   createScenarioAction,
   deleteDepartmentFactAction,
@@ -74,10 +72,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const savedEvent = (key: string) => params.saved === key ? params.saveEvent : undefined;
   const selected = departments.find((item) => item.id === params.department) ?? departments[0];
   const openStepId = selected?.scenario?.steps.find((step) => step.id === params.openStep)?.id ?? selected?.scenario?.steps[0]?.id;
-  const missingStarterDepartments = ["trauma", "neuro", "therapy"].filter((slug) => !departments.some((item) => item.slug === slug));
   const scenarioActions = selected?.scenario?.steps.flatMap((step) => step.actions) ?? [];
-  const stepOptions = selected?.scenario?.steps.map((step) => ({ id: step.id, title: step.title })) ?? [];
+  const stepOptions = selected?.scenario?.steps.map((step) => ({ id: step.id, title: step.sourceKey ? `${step.sourceKey} · ${step.title}` : step.title })) ?? [];
   const mediaOptions = selected?.media.filter((item) => item.status === PublicationStatus.PUBLISHED).map((item) => ({ id: item.id, title: item.title })) ?? [];
+  const videoOptions = selected?.media.filter((item) => item.status === PublicationStatus.PUBLISHED && item.kind === MediaKind.VIDEO) ?? [];
   const scenarioIssue = selected?.scenario?.status === PublicationStatus.DRAFT
     ? selected.status !== PublicationStatus.PUBLISHED
       ? "сначала опубликуйте отделение"
@@ -108,11 +106,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <section id="departments" className="admin-section">
           <div className="section-heading"><div><p className="section-kicker">Этап 1 · Структура портала</p><h2>Отделения</h2></div><span className="section-note">На портале видны только опубликованные</span></div>
           <p className="section-description">Создавайте отделения, меняйте их порядок и выбирайте то, с которым будете работать дальше.</p>
-          {!!missingStarterDepartments.length && <div className="bootstrap-panel">
-            <div className="bootstrap-icon"><DatabaseZap size={25} /></div>
-            <div><h3>Добавить стартовые отделения</h3><p>Добавит недостающие отделения вместе со справками и сценариями: {missingStarterDepartments.length}. Тестовые данные останутся без изменений.</p></div>
-            <form action={bootstrapInitialContentAction}><SubmitButton pendingLabel="Создаём данные..." className="button-icon-text"><DatabaseZap size={18} />Добавить недостающие</SubmitButton></form>
-          </div>}
           <div className="department-manager">
             <div className="department-list">
               {departments.map((item, index) => <div className={`department-row ${selected?.id === item.id ? "selected" : ""}`} key={item.id}>
@@ -199,6 +192,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <input type="hidden" name="scenarioId" value={selected.scenario.id} />
                   <label>Заголовок сценария<input name="title" defaultValue={selected.scenario.title} required /></label>
                   <label>Подсказка<textarea name="description" defaultValue={selected.scenario.description} /></label>
+                  <label>Приветствие перед вводом имени<textarea name="welcomeText" defaultValue={selected.scenario.welcomeText} placeholder="Здравствуйте, меня зовут ИРИС!" /></label>
                   <label>Заголовок срочного блока<input name="emergencyTitle" defaultValue={selected.scenario.emergencyTitle} required /></label>
                   <label>Текст срочного блока<textarea name="emergencyBody" defaultValue={selected.scenario.emergencyBody} /></label>
                   <div className="form-actions"><SubmitButton className="button-icon-text" trackChanges savedEvent={savedEvent("scenario")}><Save size={18} />Сохранить сценарий</SubmitButton><CancelButton /></div>
@@ -213,10 +207,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {(selected.scenario.status === PublicationStatus.ARCHIVED || (selected.scenario.status === PublicationStatus.DRAFT && selected.status !== PublicationStatus.PUBLISHED)) && <details className="danger-menu"><summary>Удаление сценария</summary><p>Удалит сценарий со всеми этапами и кнопками. При необходимости его можно будет создать заново.</p><form action={deleteScenarioAction}><input type="hidden" name="scenarioId" value={selected.scenario.id} /><ConfirmDeleteButton label={`сценарий ${selected.scenario.title}`} description="Все этапы и кнопки будут удалены." /></form></details>}
               </div>
 
-              <div className="subsection-heading"><div><h3>Этапы и кнопки</h3><p>Первый этап — стартовый; перед публикацией все остальные должны быть достижимы из него.</p></div></div>
+              <div className="subsection-heading"><div><h3>Этапы и кнопки</h3><p>Первый основной этап — стартовый. Служебные экраны сохраняются отдельно от маршрута.</p></div></div>
               <div className="scenario-steps">
                 {selected.scenario.steps.map((step, stepIndex) => <details id={`scenario-step-${step.id}`} className="scenario-step" name="scenario-step" key={step.id} open={step.id === openStepId}>
-                  <summary><span className="step-number">{stepIndex + 1}</span><span><strong>{step.title}</strong><small>{stepIndex === 0 ? "Стартовый этап · " : ""}{step.actions.length} кнопок</small></span><span className="edit-label"><span className="details-closed-label">Открыть</span><span className="details-open-label">Закрыть</span></span></summary>
+                  <summary><span className="step-number">{stepIndex + 1}</span><span><strong>{step.sourceKey ? `${step.sourceKey} · ` : ""}{step.title}</strong><small>{!step.isAuxiliary && selected.scenario!.steps.findIndex((item) => !item.isAuxiliary) === stepIndex ? "Стартовый этап · " : ""}{step.actions.length} кнопок</small></span><span className="edit-label"><span className="details-closed-label">Открыть</span><span className="details-open-label">Закрыть</span></span></summary>
                   <div className="step-body">
                     <div className="item-toolbar">
                       <div className="row-actions">
@@ -229,6 +223,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       <input type="hidden" name="scenarioId" value={selected.scenario!.id} /><input type="hidden" name="stepId" value={step.id} />
                       <label>Название этапа<input name="title" defaultValue={step.title} required /></label>
                       <label>Пояснение<textarea name="description" defaultValue={step.description} /></label>
+                      <label>Код экрана MVP<input name="sourceKey" defaultValue={step.sourceKey} placeholder="operation_question" /></label>
+                      <label>Видео в этом этапе<select name="videoMediaId" defaultValue={step.videoMediaId ?? ""}><option value="">Без видео</option>{videoOptions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+                      <label><input type="checkbox" name="isFeedback" defaultChecked={step.isFeedback} />Поле для отзыва</label>
+                      <label><input type="checkbox" name="isAuxiliary" defaultChecked={step.isAuxiliary} />Служебный экран вне основного маршрута</label>
                       <div className="form-actions"><SubmitButton className="button-icon-text" trackChanges savedEvent={savedEvent(`step:${step.id}`)}><Save size={17} />Сохранить этап</SubmitButton><CancelButton /></div>
                     </form>
 
@@ -266,6 +264,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <input type="hidden" name="scenarioId" value={selected.scenario.id} />
                 <label>Название этапа<input name="title" placeholder="Например, Что вас беспокоит?" required /></label>
                 <label>Пояснение<textarea name="description" placeholder="Помогите пациенту сделать понятный выбор" /></label>
+                <label>Код экрана MVP<input name="sourceKey" placeholder="operation_question" /></label>
+                <label>Видео в этом этапе<select name="videoMediaId" defaultValue=""><option value="">Без видео</option>{videoOptions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+                <label><input type="checkbox" name="isFeedback" />Поле для отзыва</label>
+                <label><input type="checkbox" name="isAuxiliary" />Служебный экран вне основного маршрута</label>
                 <div className="form-actions"><SubmitButton pendingLabel="Добавляем..."><Plus size={17} />Добавить этап</SubmitButton><CancelButton label="Очистить" /></div>
               </form></details>
             </> : <div className="empty-state"><Workflow size={28} /><strong>Сценарий не создан</strong><span>{selected.status === PublicationStatus.ARCHIVED ? "Сначала восстановите отделение из архива." : "Создайте новый черновик сценария для отделения."}</span>{selected.status !== PublicationStatus.ARCHIVED && <form action={createScenarioAction}><input type="hidden" name="departmentId" value={selected.id} /><SubmitButton pendingLabel="Создаём...">Создать сценарий</SubmitButton></form>}</div>}

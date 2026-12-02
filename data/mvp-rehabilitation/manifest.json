@@ -1,0 +1,61 @@
+{
+  "source": "iris 2.0/app",
+  "files": {
+    "screens.json": {
+      "bytes": 36412,
+      "sha256": "edafd323c24e2af909eab98c505f35470f4c555002b5bbae16a78cea1f4f2f03"
+    },
+    "privacy.html": {
+      "bytes": 3872,
+      "sha256": "61dd7e056c94a0d8a4f45d946f1f57731bdd3e772ff406f23f8ae186e7902fee"
+    },
+    "reference/bot.html": {
+      "bytes": 9735,
+      "sha256": "52336dc114ba0d6a2a104e0dc9e233259b3f55c6114c9dfb1d99a435a5f1e67a"
+    },
+    "reference/index.html": {
+      "bytes": 11888,
+      "sha256": "1456c28454771779ac8d2804a3d62cf4e63c0f2aaf6baa6c1244d5cc8cae9d8e"
+    },
+    "assets/iris-logo.jpg": {
+      "bytes": 112551,
+      "sha256": "5228d5e6da5ed1e81bc6d8288effaf0b5c5145908e2922403964c51d101889c3"
+    },
+    "assets/welcome-logo.jpg": {
+      "bytes": 112551,
+      "sha256": "5228d5e6da5ed1e81bc6d8288effaf0b5c5145908e2922403964c51d101889c3"
+    },
+    "videos/Hodunki.mp4": {
+      "bytes": 8638257,
+      "sha256": "8457ae7b273bd2c7e1e711e23af03d7db037a420a4b82e4fa7e98358b1cf616e"
+    },
+    "videos/Iz mashini.mp4": {
+      "bytes": 18151025,
+      "sha256": "bb91c6e94ec1e1cc2aed11f4ba076a3dbbf5b48487a9466c8cdf580e05a0c064"
+    },
+    "videos/Kostili.mp4": {
+      "bytes": 7327006,
+      "sha256": "4c72e8e6b0d4078c65080b586681bafc0cbeda6ca403cfa1fd7830213ee3303e"
+    },
+    "videos/Po lestnitse.mp4": {
+      "bytes": 21233664,
+      "sha256": "d4dad98dbe115641930ae6b1e0a48f1c0d425ddc5aa61ad95a3b5727495414b9"
+    },
+    "videos/Posle operatsii.mp4": {
+      "bytes": 7845480,
+      "sha256": "5aefdaa88910c1c327fae3bf97ee3e348ad94d1b89c9673d4bbe23653b2600ce"
+    },
+    "videos/Uprajneniya.mp4": {
+      "bytes": 17966528,
+      "sha256": "5de9743ec6efd453ccc029da28c59e80ba7dbfd69704f97be12caf26bbf57693"
+    },
+    "videos/Vstat s Krovati.mp4": {
+      "bytes": 19569732,
+      "sha256": "aefe89543e0353f923808c68bc4ce74a0b93132a1757d889b2f53ad1948000aa"
+    },
+    "videos/Vstat so stula.mp4": {
+      "bytes": 8922988,
+      "sha256": "868bd96057a6ea33fc1f6edbd5f57c4f75498a49ef7399b7a9d9c3a70b0b14f1"
+    }
+  }
+}

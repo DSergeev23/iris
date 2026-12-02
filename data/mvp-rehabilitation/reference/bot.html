@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ИРИС</title>
+<style>
+  :root{ --brand:#2c3b8f; --brand-dark:#1f2a6b; --brand-light:#eef0fb;
+    --bg:#f7f8fe; --card:#ffffff; --text:#1c2140; --muted:#6a6f88; --line:#e4e7f5; }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  .wrap{max-width:640px;margin:0 auto;height:100vh;display:flex;flex-direction:column}
+  main{flex:1;padding:16px;overflow-y:auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .caption{font-weight:700;font-size:17px;margin:0 0 12px;color:var(--brand-dark)}
+  .text{font-size:15px;margin:0 0 16px}
+  video{width:100%;border-radius:12px;margin:0 0 14px;background:#000}
+  .btns{display:flex;flex-direction:column;gap:9px}
+  button.opt{width:100%;text-align:left;padding:13px 15px;border:1px solid var(--brand);background:var(--brand-light);color:var(--brand-dark);border-radius:10px;font-size:14px;cursor:pointer}
+  button.opt:hover{background:var(--brand);color:#fff}
+  button.primary{background:var(--brand);color:#fff;border:none;padding:13px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;width:100%}
+  .rates{display:flex;gap:8px}
+  .rates button{flex:1;padding:13px 0;font-size:17px;font-weight:700;text-align:center}
+  input[type=text],textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;margin-bottom:12px}
+  textarea{min-height:100px;resize:vertical}
+  .intro{text-align:center}
+  .welcome-logo{max-width:190px;width:100%;height:auto;margin:0 auto 14px;display:block;border-radius:12px}
+  .menu-popup{background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column}
+  .menu-popup[hidden]{display:none}
+  .menu-popup button{text-align:left;padding:14px 16px;border:none;border-bottom:1px solid var(--line);background:#fff;font-size:15px;cursor:pointer;color:var(--text)}
+  .menu-popup button:hover{background:var(--brand-light)}
+  .composer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:#fff;align-items:center}
+  .menu-btn{background:var(--brand);color:#fff;border:none;border-radius:22px;padding:11px 18px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .composer input{flex:1;border:1px solid var(--line);border-radius:22px;padding:11px 15px;font-size:16px;font-family:inherit;margin:0}
+  .send-btn{background:var(--brand);color:#fff;border:none;border-radius:50%;width:40px;height:40px;font-size:16px;cursor:pointer;flex-shrink:0}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:80px;background:#2c3b8f;color:#fff;padding:11px 18px;border-radius:22px;font-size:14px;max-width:88%;text-align:center;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .consent{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);margin-bottom:12px;cursor:pointer}
+  .consent input{margin-top:3px;flex-shrink:0}
+  .consent a{color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main id="app"><div class="card">Загрузка…</div></main>
+  <div class="menu-popup" id="menuPopup" hidden>
+    <button data-cmd="/new">⏪ Начать заново</button>
+    <button data-cmd="/repair">🏥 Реабилитация в ГКБ №1 им. Н.И. Пирогова</button>
+  </div>
+  <div class="composer">
+    <button class="menu-btn" id="menuBtn">☰ Меню</button>
+    <input type="text" id="cmdInput" placeholder="Сообщение" autocomplete="off">
+    <button class="send-btn" id="sendBtn" aria-label="Отправить">&#10148;</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let SCREENS={};
+const state={name:'', supportScore:null, satisfactionScore:null, wishes:''};
+const app=document.getElementById('app');
+const menuBtn=document.getElementById('menuBtn');
+const menuPopup=document.getElementById('menuPopup');
+const cmdInput=document.getElementById('cmdInput');
+const toast=document.getElementById('toast');
+const sendBtn=document.getElementById('sendBtn');
+function submitInput(){ const v=cmdInput.value; cmdInput.value=''; handleCommand(v); }
+sendBtn.onclick=submitInput;
+
+fetch('/api/screens').then(r=>r.json()).then(d=>{SCREENS=d; renderStart();})
+  .catch(()=>{app.innerHTML='<div class="card">Не удалось загрузить данные. Обновите страницу.</div>';});
+
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmt(t){
+  t=esc(t).replace(/§NAME§/g, function(){return esc(state.name||'');}).replace(/^,\s*/,'').replace(/\n/g,'<br>');
+  t=t.replace(/\*(.+?)\*/g,'<strong>$1</strong>');
+  return t;
+}
+let toastTimer;
+function showToast(msg){
+  toast.textContent=msg; toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){toast.classList.remove('show');},3200);
+}
+function closeMenu(){ menuPopup.hidden=true; }
+menuBtn.onclick=function(){ menuPopup.hidden=!menuPopup.hidden; };
+menuPopup.querySelectorAll('button[data-cmd]').forEach(function(b){ b.onclick=function(){ handleCommand(b.dataset.cmd); }; });
+cmdInput.addEventListener('keydown',function(e){
+  if(e.key==='Enter') submitInput();
+});
+
+function handleCommand(raw){
+  const parts=(raw||'').trim().split(/\s+/);
+  const cmd=(parts[0]||'').toLowerCase();
+  closeMenu();
+  if(!cmd) return;
+  if(cmd==='/new') return render('restart');
+  if(cmd==='/repair') return render('rehabilitation_info');
+  if(cmd==='/send'){
+    if(parts.length<2){ showToast('Формат: /send код_администратора'); return; }
+    return sendStats(parts[1]);
+  }
+  showToast('Пожалуйста, выберите один из пунктов меню');
+}
+async function sendStats(token){
+  showToast('Отправляю…');
+  try{
+    const r=await fetch('/api/send',{method:'POST',headers:{'X-Admin-Token':token}});
+    const d=await r.json();
+    showToast(d.ok ? 'Статистика отправлена на почту.' : ('Не удалось: '+(d.error||'ошибка')));
+  }catch(e){ showToast('Ошибка отправки.'); }
+}
+
+function renderStart(){
+  const s=SCREENS['start_prompt'];
+  app.innerHTML='<div class="card"><div class="intro"><img class="welcome-logo" src="/assets/welcome-logo.jpg" alt="ИРИС"></div><div class="text">'+fmt(s.text)+'</div>'
+    +'<input type="text" id="nameInput" maxlength="100" placeholder="Введите Ваше имя (необязательно)" autocomplete="off">'
+    +'<label class="consent"><input type="checkbox" id="consent"> <span>Я даю <a href="/privacy.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a></span></label>'
+    +'<button class="primary" id="startBtn">Продолжить</button></div>';
+  const go=function(){
+    if(!document.getElementById('consent').checked){ showToast('Для продолжения подтвердите согласие на обработку персональных данных'); return; }
+    state.name=document.getElementById('nameInput').value.trim().slice(0,100);
+    render('operation_question');
+  };
+  document.getElementById('startBtn').onclick=go;
+  document.getElementById('nameInput').addEventListener('keydown',function(e){if(e.key==='Enter')go();});
+  document.getElementById('nameInput').focus();
+}
+function render(id){
+  window.scrollTo(0,0); app.scrollTop=0;
+  if(id==='restart'){state.name='';state.supportScore=null;state.satisfactionScore=null;state.wishes='';return renderStart();}
+  const s=SCREENS[id];
+  if(!s){app.innerHTML='<div class="card">Раздел не найден.</div>';return;}
+  if(id==='feedback_text') return renderWishes(s);
+  let html='<div class="card">';
+  if(s.caption) html+='<h2 class="caption">'+fmt(s.caption)+'</h2>';
+  if(s.video) html+='<video controls preload="metadata" src="/videos/'+encodeURIComponent(s.video)+'"></video>';
+  if(s.text) html+='<div class="text">'+fmt(s.text)+'</div>';
+  const isRates=s.buttons.length && s.buttons.every(function(b){return /^(overall_satisfaction|feedback_text)_[1-5]$/.test(b.next);});
+  html+='<div class="'+(isRates?'rates':'btns')+'">';
+  for(const b of s.buttons) html+='<button class="opt" data-next="'+b.next+'">'+esc(b.text)+'</button>';
+  html+='</div></div>';
+  app.innerHTML=html;
+  app.querySelectorAll('button[data-next]').forEach(function(btn){btn.onclick=function(){handle(btn.dataset.next);};});
+}
+function renderWishes(s){
+  app.innerHTML='<div class="card"><div class="text">'+fmt(s.text)+'</div><textarea id="wishes" maxlength="2000" placeholder="Ваши пожелания, предложения или отзыв…"></textarea><button class="primary" id="finish">Закончить</button></div>';
+  document.getElementById('finish').onclick=async function(){
+    state.wishes=document.getElementById('wishes').value.trim();
+    try{
+      await fetch('/api/survey',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:state.name,supportScore:state.supportScore,satisfactionScore:state.satisfactionScore,wishes:state.wishes})});
+    }catch(e){}
+    render('goodbye_message');
+  };
+}
+function handle(next){
+  let m;
+  if(m=next.match(/^overall_satisfaction_([1-5])$/)){state.supportScore=+m[1];return render('overall_satisfaction');}
+  if(m=next.match(/^feedback_text_([1-5])$/)){state.satisfactionScore=+m[1];return render('feedback_text');}
+  render(next);
+}
+</script>
+</body>
+</html>

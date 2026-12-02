@@ -7,8 +7,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const adminPage = read("src/app/admin/page.tsx");
 const globalStyles = read("src/app/globals.css");
 const actions = read("src/features/admin/server/actions.ts");
-const bootstrap = read("src/features/admin/server/bootstrap-content.ts");
-const seed = read("scripts/seed-content.mjs");
+const archiveImporter = read("scripts/import-mvp-archive.mjs");
 const portalRepository = read("src/features/portal/server/repository.ts");
 const portalClient = read("src/features/portal/components/portal-client.tsx");
 const scenarioSchema = read("prisma/schema.prisma");
@@ -113,21 +112,11 @@ test("админка поддерживает обратимое архивир�
   assert.match(actions, /PublicationStatus\.DRAFT/);
 });
 
-test("стартовое заполнение создаёт черновики и не обходит требования публикации", () => {
-  assert.doesNotMatch(bootstrap, /status: PublicationStatus\.PUBLISHED/);
-  assert.doesNotMatch(seed, /status: PublicationStatus\.PUBLISHED/);
-  assert.match(bootstrap, /status: PublicationStatus\.DRAFT/);
-  assert.match(seed, /status: PublicationStatus\.DRAFT/);
-});
-
-test("оба способа стартового заполнения создают публикуемый сценарий без фиктивных медиа", () => {
-  assert.match(bootstrap, /for \(const \[stepIndex, step\] of steps\.entries\(\)\)/);
-  assert.match(bootstrap, /stepId: step\.id/);
-  assert.match(bootstrap, /targetStepId: nextStep\?\.id \?\? null/);
-  assert.match(seed, /const steps = await Promise\.all/);
-  assert.match(seed, /targetStepId: steps\[1\]\.id/);
-  assert.match(seed, /stepId: steps\[2\]\.id/);
-  assert.doesNotMatch(seed, /placeholder\.mp4|MediaKind\.VIDEO|storageObjectKey/);
+test("старые демонстрационные отделения убраны; импорт берёт данные из архива", () => {
+  assert.doesNotMatch(adminPage, /Добавить стартовые отделения|missingStarterDepartments/);
+  assert.doesNotMatch(portalRepository, /demoDepartments/);
+  assert.match(archiveImporter, /departmentName = "Реабилитация"/);
+  assert.match(archiveImporter, /await tx\.department\.deleteMany/);
 });
 
 test("портал читает только опубликованные записи", () => {
@@ -176,16 +165,17 @@ test("подтверждения действий открываются вну�
   assert.match(adminActionDialog, /event\.target === event\.currentTarget/);
 });
 
-test("публикация сценария проверяет достижимость всех этапов от стартового", () => {
+test("публикация сценария проверяет основные этапы от стартового", () => {
   assert.match(scenarioReadiness, /orderBy: \{ sortOrder: "asc" \}/);
-  assert.match(scenarioReadiness, /const reachableStepIds = new Set\(\[scenario\.steps\[0\]\.id\]\)/);
+  assert.match(scenarioReadiness, /const primarySteps = scenario\.steps\.filter\(\(step\) => !step\.isAuxiliary\)/);
+  assert.match(scenarioReadiness, /const reachableStepIds = new Set\(\[primarySteps\[0\]\.id\]\)/);
   assert.match(scenarioReadiness, /action\.kind !== ScenarioActionKind\.STEP/);
   assert.match(scenarioReadiness, /свяжите со стартовым этапом/);
   assert.match(adminPage, /Стартовый этап/);
 });
 
 test("админка везде называет части сценария этапами", () => {
-  const adminCopy = [adminPage, actions, scenarioActionFields, scenarioReadiness, adminPermissions, bootstrap, seed].join("\n");
+  const adminCopy = [adminPage, actions, scenarioActionFields, scenarioReadiness, adminPermissions].join("\n");
   assert.doesNotMatch(adminCopy, /[Шш]аг/);
   assert.match(adminPage, /Этапы и кнопки/);
   assert.match(scenarioActionFields, /Следующий этап/);
@@ -213,12 +203,16 @@ test("структурные изменения не ломают опублик
   assert.match(actions, /await ensurePublishedScenarioReadiness\(sourceStep\.scenario, tx\)/);
 });
 
-test("сценарий начинается с согласия на обработку персональных данных", () => {
+test("общий сценарий требует согласие, а архивный не отправляет имя и отзыв", () => {
   assert.match(portalClient, /Согласен на обработку персональных данных/);
   assert.match(portalClient, /hasPersonalDataConsent/);
   assert.match(portalClient, /if \(!isScenarioStarted\) return <ScenarioStart/);
   assert.match(portalClient, /if \(isValidName && hasPersonalDataConsent\) onStart\(trimmedName\)/);
   assert.match(portalClient, /disabled=\{!isValidName \|\| !hasPersonalDataConsent\}/);
+  assert.match(portalClient, /if \(welcomeText\) return <form/);
+  assert.match(portalClient, /Имя используется только в этой вкладке и не отправляется на сервер/);
+  assert.match(portalClient, /Отзыв не сохраняется и не отправляется/);
+  assert.doesNotMatch(portalClient, /fetch\(|XMLHttpRequest/);
 });
 
 test("кнопки пациента используют понятную формулировку сценария", () => {
