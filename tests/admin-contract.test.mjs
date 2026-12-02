@@ -203,16 +203,22 @@ test("структурные изменения не ломают опублик
   assert.match(actions, /await ensurePublishedScenarioReadiness\(sourceStep\.scenario, tx\)/);
 });
 
-test("общий сценарий требует согласие, а архивный не отправляет имя и отзыв", () => {
+test("оба сценария требуют имя и согласие, но не отправляют имя и отзыв", () => {
   assert.match(portalClient, /Согласен на обработку персональных данных/);
   assert.match(portalClient, /hasPersonalDataConsent/);
   assert.match(portalClient, /if \(!isScenarioStarted\) return <ScenarioStart/);
   assert.match(portalClient, /if \(isValidName && hasPersonalDataConsent\) onStart\(trimmedName\)/);
   assert.match(portalClient, /disabled=\{!isValidName \|\| !hasPersonalDataConsent\}/);
-  assert.match(portalClient, /if \(welcomeText\) return <form/);
+  assert.match(portalClient, /const isValidName = welcomeText \? Boolean\(trimmedName\)/);
+  assert.match(portalClient, /Я даю согласие на обработку персональных данных для персонализации сценария/);
   assert.match(portalClient, /Имя используется только в этой вкладке и не отправляется на сервер/);
   assert.match(portalClient, /Отзыв не сохраняется и не отправляется/);
   assert.doesNotMatch(portalClient, /fetch\(|XMLHttpRequest/);
+});
+
+test("медиатека открывает первый экран видео как в MVP", () => {
+  assert.match(portalClient, /steps\.find\(\(step\) => step\.videoMediaId === item\.id\)/);
+  assert.doesNotMatch(portalClient, /!step\.isAuxiliary && step\.videoMediaId === item\.id/);
 });
 
 test("кнопки пациента используют понятную формулировку сценария", () => {

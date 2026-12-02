@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const sourceDir = path.join(root, "data/mvp-rehabilitation");
-const sourceName = "iris 2.0/app";
+const sourceName = "DSergeev23/iris_simple_mvp@dd0e81c046c94e76f671cab1d59a3c7e241e7d9e";
 const departmentSlug = "early-medical-rehabilitation";
 const departmentName = "Реабилитация";
 
@@ -134,6 +134,7 @@ async function loadSnapshot() {
     }
   }
   const screens = JSON.parse(await readFile(path.join(sourceDir, "screens.json"), "utf8"));
+  const department = JSON.parse(await readFile(path.join(sourceDir, "department.json"), "utf8"));
   const plan = buildPlan(screens);
   const videoFiles = files.filter((name) => name.startsWith("videos/") && name.endsWith(".mp4"));
   if (plan.sourceScreens !== 48 || plan.patientSteps !== 42 || plan.patientButtons !== 94) {
@@ -142,14 +143,17 @@ async function loadSnapshot() {
   if (plan.videos.length !== 8 || videoFiles.length !== 8 || plan.videos.some((video) => !videoFiles.includes("videos/" + video.filename))) {
     throw new Error("The video inventory differs from the original MVP.");
   }
-  return { manifest, plan };
+  if (department.source !== sourceName || !department.head?.photo || !manifest.files[department.head.photo] || department.facts?.length !== 3) {
+    throw new Error("The MVP department profile is incomplete.");
+  }
+  return { manifest, plan, department };
 }
 
 function jsonSafe(value) {
   return JSON.parse(JSON.stringify(value, (_key, item) => typeof item === "bigint" ? item.toString() : item));
 }
 
-async function applySnapshot(manifest, plan) {
+async function applySnapshot(manifest, plan, profile) {
   const required = ["DATABASE_URL", "S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
   const missing = required.filter((name) => !process.env[name]);
   if (missing.length) throw new Error("Missing runtime configuration: " + missing.join(", "));
@@ -195,6 +199,13 @@ async function applySnapshot(manifest, plan) {
     bytes: manifest.files[item.relativePath].bytes,
     objectKey: "archive/rehabilitation/" + item.relativePath.replace(/[^a-zA-Z0-9./-]/g, "_") + "-" + manifest.files[item.relativePath].sha256.slice(0, 16),
   }));
+  const photo = {
+    filename: path.basename(profile.head.photo),
+    relativePath: profile.head.photo,
+    mimeType: "image/png",
+    bytes: manifest.files[profile.head.photo].bytes,
+    objectKey: "archive/rehabilitation/" + profile.head.photo + "-" + manifest.files[profile.head.photo].sha256.slice(0, 16),
+  };
   async function ensureStored(item) {
     let exists = false;
     try {
@@ -228,6 +239,9 @@ async function applySnapshot(manifest, plan) {
       const current = await db.department.findMany({
         select: {
           slug: true, name: true, status: true,
+          head: { select: { photoObjectKey: true } },
+          reference: { select: { title: true, description: true } },
+          facts: { select: { sortOrder: true } },
           media: { select: { storageObjectKey: true, status: true } },
           scenario: { select: { status: true, steps: { select: { actions: { select: { id: true } } } } } },
         },
@@ -237,9 +251,14 @@ async function applySnapshot(manifest, plan) {
         installed.status === PublicationStatus.PUBLISHED && installed.scenario?.status === PublicationStatus.PUBLISHED &&
         installed.scenario.steps.length === plan.steps.length &&
         installed.scenario.steps.reduce((count, step) => count + step.actions.length, 0) === plan.steps.reduce((count, step) => count + step.buttons.length, 0) &&
+        installed.head?.photoObjectKey === photo.objectKey &&
+        installed.reference?.title === profile.referenceTitle &&
+        installed.reference.description === profile.referenceDescription.join("\n\n") &&
+        installed.facts.length === profile.facts.length &&
         installed.media.length === items.length &&
         items.every((item) => installed.media.some((media) => media.storageObjectKey === item.objectKey && media.status === item.status))) {
         for (const item of items) await ensureStored(item);
+        await ensureStored(photo);
         console.log("The verified MVP archive is already installed. Database unchanged.");
         return;
       }
@@ -251,6 +270,7 @@ async function applySnapshot(manifest, plan) {
       },
     });
     for (const item of items) await ensureStored(item);
+    await ensureStored(photo);
     const mediaIds = new Map(items.map((item) => [item.filename, randomUUID()]));
     const stepIds = new Map(plan.steps.map((step) => [step.key, randomUUID()]));
     const oldKeys = existing.flatMap((department) => [
@@ -268,6 +288,24 @@ async function applySnapshot(manifest, plan) {
           sortOrder: 0,
         },
       });
+      await tx.departmentHead.create({ data: {
+        departmentId: department.id,
+        firstName: profile.head.firstName,
+        middleName: profile.head.middleName,
+        lastName: profile.head.lastName,
+        roleTitle: profile.head.roleTitle,
+        biography: profile.head.biography,
+        photoObjectKey: photo.objectKey,
+        photoAlt: [profile.head.lastName, profile.head.firstName, profile.head.middleName].filter(Boolean).join(" "),
+      } });
+      await tx.departmentReferenceSection.create({ data: {
+        departmentId: department.id,
+        title: profile.referenceTitle,
+        description: profile.referenceDescription.join("\n\n"),
+      } });
+      await tx.departmentFact.createMany({ data: profile.facts.map((fact, sortOrder) => ({
+        departmentId: department.id, sortOrder, ...fact,
+      })) });
       await tx.mediaItem.createMany({
         data: items.map((item, sortOrder) => ({
           id: mediaIds.get(item.filename),
@@ -289,8 +327,8 @@ async function applySnapshot(manifest, plan) {
           title: "ИРИС",
           description: "Информационный ресурс инновационного стационара ГКБ №1 им. Н.И. Пирогова.",
           welcomeText: plan.welcomeText,
-          emergencyTitle: "Позовите медицинскую сестру",
-          emergencyBody: "Если у Вас появилась боль, нажмите незамедлительно кнопку вызова, расположенную в изголовье кровати для вызова медицинской сестры.",
+          emergencyTitle: profile.emergencyTitle,
+          emergencyBody: profile.emergencyBody,
           status: PublicationStatus.PUBLISHED,
         },
       });
@@ -343,7 +381,7 @@ async function applySnapshot(manifest, plan) {
       actual[0].media.filter((item) => item.kind === MediaKind.VIDEO).length !== 8) {
       throw new Error("Post-import verification failed. Review the audit event before retrying.");
     }
-    const newKeys = new Set(items.map((item) => item.objectKey));
+    const newKeys = new Set([...items.map((item) => item.objectKey), photo.objectKey]);
     const staleKeys = [...new Set(oldKeys)].filter((key) => !newKeys.has(key));
     for (const key of staleKeys) {
       try {
@@ -353,7 +391,130 @@ async function applySnapshot(manifest, plan) {
       }
     }
     console.log("Imported one rehabilitation department, " + steps.length + " screens, " +
-      steps.reduce((count, step) => count + step.actions.length, 0) + " buttons, eight videos and one logo.");
+      steps.reduce((count, step) => count + step.actions.length, 0) + " buttons, eight videos, logo and head photo.");
+  } finally {
+    s3.destroy();
+    await db.$disconnect();
+  }
+}
+
+async function syncSnapshot(manifest, plan, profile) {
+  const required = ["DATABASE_URL", "S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
+  const missing = required.filter((name) => !process.env[name]);
+  if (missing.length) throw new Error("Missing runtime configuration: " + missing.join(", "));
+  const [{ PrismaClient, PublicationStatus }, { S3Client, HeadObjectCommand, PutObjectCommand }] = await Promise.all([
+    import("@prisma/client"), import("@aws-sdk/client-s3"),
+  ]);
+  const db = new PrismaClient();
+  const s3 = new S3Client({
+    endpoint: process.env.S3_ENDPOINT,
+    region: process.env.S3_REGION,
+    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY },
+    forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+  });
+  const photoFile = profile.head.photo;
+  const photoBytes = await readFile(path.join(sourceDir, photoFile));
+  const photoKey = "archive/rehabilitation/" + photoFile + "-" + manifest.files[photoFile].sha256.slice(0, 16);
+  try {
+    const departments = await db.department.findMany({ include: {
+      head: true, reference: true, facts: true, media: true,
+      scenario: { include: { steps: { include: { actions: true } } } },
+    } });
+    if (departments.length !== 1 || departments[0].slug !== departmentSlug || departments[0].name !== departmentName ||
+      departments[0].status !== PublicationStatus.PUBLISHED || departments[0].scenario?.status !== PublicationStatus.PUBLISHED) {
+      throw new Error("Expected the existing published rehabilitation department; database unchanged.");
+    }
+    const department = departments[0];
+    const steps = new Map(department.scenario.steps.map((step) => [step.sourceKey, step]));
+    const media = new Map(department.media.map((item) => [item.originalFilename, item]));
+    if (steps.size !== plan.steps.length || department.scenario.steps.length !== plan.steps.length ||
+      department.facts.some((fact) => fact.sortOrder < 0 || fact.sortOrder >= profile.facts.length) ||
+      media.size !== department.media.length) {
+      throw new Error("Published scenario structure differs from the MVP import; database unchanged.");
+    }
+    for (const source of plan.steps) {
+      const step = steps.get(source.key);
+      if (!step || step.isAuxiliary !== source.auxiliary || step.isFeedback !== source.feedback ||
+        step.videoMediaId !== (source.video ? media.get(source.video)?.id : null) || step.actions.length !== source.buttons.length) {
+        throw new Error("Published MVP step differs: " + source.key);
+      }
+      const actions = [...step.actions].sort((a, b) => a.sortOrder - b.sortOrder);
+      for (const [index, button] of source.buttons.entries()) {
+        const action = actions[index];
+        if (action.title !== button.title || action.targetStepId !== (button.next === "restart" ? null : steps.get(button.next)?.id) ||
+          action.kind !== (button.next === "restart" ? "RESTART" : "STEP")) {
+          throw new Error("Published MVP button differs: " + source.key + " #" + index);
+        }
+      }
+    }
+    for (const video of plan.videos) {
+      if (!media.has(video.filename) || media.get(video.filename).status !== PublicationStatus.PUBLISHED) {
+        throw new Error("Published MVP video differs: " + video.filename);
+      }
+    }
+    try {
+      const head = await s3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: photoKey }));
+      if (head.ContentLength !== photoBytes.length || head.ContentType !== "image/png") throw new Error("Stored head photo differs.");
+    } catch (error) {
+      if (error?.$metadata?.httpStatusCode !== 404 && error?.name !== "NoSuchKey" && error?.name !== "NotFound") throw error;
+      await s3.send(new PutObjectCommand({
+        Bucket: process.env.S3_BUCKET, Key: photoKey, Body: photoBytes,
+        ContentType: "image/png", ContentLength: photoBytes.length,
+      }));
+      const uploaded = await s3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: photoKey }));
+      if (uploaded.ContentLength !== photoBytes.length || uploaded.ContentType !== "image/png") {
+        throw new Error("Head photo upload verification failed.");
+      }
+    }
+    await db.$transaction(async (tx) => {
+      for (const source of plan.steps) {
+        await tx.scenarioStep.update({ where: { id: steps.get(source.key).id }, data: {
+          title: source.title, description: source.description,
+        } });
+      }
+      for (const video of plan.videos) {
+        await tx.mediaItem.update({ where: { id: media.get(video.filename).id }, data: {
+          title: video.title, description: video.description,
+        } });
+      }
+      await tx.scenario.update({ where: { id: department.scenario.id }, data: {
+        welcomeText: plan.welcomeText,
+        emergencyTitle: profile.emergencyTitle,
+        emergencyBody: profile.emergencyBody,
+      } });
+      await tx.departmentHead.upsert({ where: { departmentId: department.id }, create: {
+        departmentId: department.id,
+        firstName: profile.head.firstName, middleName: profile.head.middleName,
+        lastName: profile.head.lastName, roleTitle: profile.head.roleTitle,
+        biography: profile.head.biography,
+        photoObjectKey: photoKey,
+        photoAlt: [profile.head.lastName, profile.head.firstName, profile.head.middleName].filter(Boolean).join(" "),
+      }, update: {
+        firstName: profile.head.firstName, middleName: profile.head.middleName,
+        lastName: profile.head.lastName, roleTitle: profile.head.roleTitle,
+        biography: profile.head.biography, photoObjectKey: photoKey,
+        photoAlt: [profile.head.lastName, profile.head.firstName, profile.head.middleName].filter(Boolean).join(" "),
+      } });
+      await tx.departmentReferenceSection.upsert({ where: { departmentId: department.id }, create: {
+        departmentId: department.id, title: profile.referenceTitle,
+        description: profile.referenceDescription.join("\n\n"),
+      }, update: {
+        title: profile.referenceTitle, description: profile.referenceDescription.join("\n\n"),
+      } });
+      for (const [sortOrder, fact] of profile.facts.entries()) {
+        await tx.departmentFact.upsert({ where: { departmentId_sortOrder: { departmentId: department.id, sortOrder } },
+          create: { departmentId: department.id, sortOrder, ...fact }, update: fact });
+      }
+      await tx.auditLog.create({ data: {
+        entityType: "department", entityId: department.id, action: "mvp_simple_sync",
+        payload: { source: sourceName, sourceHash: hash(Buffer.from(JSON.stringify(manifest.files))),
+          previous: jsonSafe({ head: department.head, reference: department.reference, facts: department.facts,
+            emergencyTitle: department.scenario.emergencyTitle, emergencyBody: department.scenario.emergencyBody,
+            steps: department.scenario.steps.map(({ sourceKey, title, description }) => ({ sourceKey, title, description })) }) },
+      } });
+    }, { timeout: 60_000 });
+    console.log("Synchronized published rehabilitation content with iris_simple_mvp; existing steps, buttons and videos retained.");
   } finally {
     s3.destroy();
     await db.$disconnect();
@@ -362,12 +523,13 @@ async function applySnapshot(manifest, plan) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const mode = process.argv[2] || "--check";
-  if (!["--check", "--apply"].includes(mode) || process.argv.length > 3) {
-    throw new Error("Usage: node scripts/import-mvp-archive.mjs [--check|--apply]");
+  if (!["--check", "--apply", "--sync"].includes(mode) || process.argv.length > 3) {
+    throw new Error("Usage: node scripts/import-mvp-archive.mjs [--check|--apply|--sync]");
   }
-  const { manifest, plan } = await loadSnapshot();
+  const { manifest, plan, department } = await loadSnapshot();
   console.log("Verified " + plan.sourceScreens + " source screens, " + plan.patientSteps +
     " patient steps, " + plan.patientButtons + " source buttons, " + plan.videos.length + " unique videos.");
   console.log("Auxiliary source screens: " + plan.auxiliaryKeys.join(", "));
-  if (mode === "--apply") await applySnapshot(manifest, plan);
+  if (mode === "--apply") await applySnapshot(manifest, plan, department);
+  if (mode === "--sync") await syncSnapshot(manifest, plan, department);
 }

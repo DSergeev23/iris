@@ -142,7 +142,7 @@ export function PortalClient({ departments, initialSlug, addressStatus, loadErro
   }
 
   function openMediaItem(item: PortalDepartment["media"][number]) {
-    const videoStep = department.scenario?.steps.find((step) => !step.isAuxiliary && step.videoMediaId === item.id);
+    const videoStep = department.scenario?.steps.find((step) => step.videoMediaId === item.id);
     open(videoStep ? { type: "step", stepId: videoStep.id } : { type: "media-detail", mediaId: item.id });
   }
 
@@ -191,8 +191,8 @@ export function PortalClient({ departments, initialSlug, addressStatus, loadErro
             </article>
             <article className={cx(styles.card, styles.emergencyCard, styles.glass, styles.noise)}>
               <div className={styles.leftCardTitle}><CircleAlert aria-hidden="true" />Если стало плохо</div>
-              <p className={styles.emergencyTitle}>{department.scenario?.emergencyTitle || "Сразу позовите медсестру"}</p>
-              <p className={styles.mutedLight}>{department.scenario?.emergencyBody || "Боль, одышка, головокружение, кровотечение, онемение или падение."}</p>
+              <p className={styles.emergencyTitle}>{department.scenario?.welcomeText ? "Сразу позовите медсестру" : department.scenario?.emergencyTitle || "Сразу позовите медсестру"}</p>
+              <p className={styles.mutedLight}>{department.scenario?.welcomeText ? "Боль, одышка, головокружение, кровотечение, онемение или падение." : department.scenario?.emergencyBody || "Боль, одышка, головокружение, кровотечение, онемение или падение."}</p>
               <button className={styles.emergencyButton} onClick={() => open({ type: "emergency" })}>Что считать срочным</button>
             </article>
           </div>
@@ -227,7 +227,7 @@ export function PortalClient({ departments, initialSlug, addressStatus, loadErro
           <article className={cx(styles.card, styles.referenceCard, styles.glass, styles.noise)}>
             <div className={styles.doctorRole}>Справка по отделению</div>
             <h2>{department.reference?.title || department.name}</h2>
-            <p>{department.reference?.description || department.intro}</p>
+            <p style={{ whiteSpace: "pre-line" }}>{department.reference?.description || department.intro}</p>
             <div className={styles.referenceList}>{department.facts.map((fact) => <div className={styles.referenceItem} key={fact.id}>
               <span className={styles.referenceIcon}><FactIcon iconKey={fact.iconKey} /></span>
               <span className={styles.referenceCopy}><strong>{fact.title}</strong><span>{fact.body}</span></span>
@@ -270,7 +270,7 @@ function PanelContent({ department, view, open, onAction, patientName, setPatien
   }
 
   if (view.type === "media") {
-    return <><h2>Видео и памятки</h2><p>{scenario?.welcomeText ? "Обучающие видео ИРИС." : `Материалы для отделения: ${department.name}. Выберите ролик или памятку.`}</p><div className={styles.panelMediaList}>{department.media.map((item) => { const videoStep = scenario?.steps.find((step) => !step.isAuxiliary && step.videoMediaId === item.id); return <MediaRow key={item.id} item={item} light onClick={() => open(videoStep ? { type: "step", stepId: videoStep.id } : { type: "media-detail", mediaId: item.id })} />; })}{!department.media.length && <p>Материалы пока не опубликованы.</p>}</div></>;
+    return <><h2>Видео и памятки</h2><p>{scenario?.welcomeText ? "Обучающие видео ИРИС." : `Материалы для отделения: ${department.name}. Выберите ролик или памятку.`}</p><div className={styles.panelMediaList}>{department.media.map((item) => { const videoStep = scenario?.steps.find((step) => step.videoMediaId === item.id); return <MediaRow key={item.id} item={item} light onClick={() => open(videoStep ? { type: "step", stepId: videoStep.id } : { type: "media-detail", mediaId: item.id })} />; })}{!department.media.length && <p>Материалы пока не опубликованы.</p>}</div></>;
   }
 
   if (view.type === "media-detail") {
@@ -278,6 +278,10 @@ function PanelContent({ department, view, open, onAction, patientName, setPatien
     return <MediaDetail key={item?.id} item={item} />;
   }
 
+  if (scenario?.welcomeText) {
+    const [intro, ...warnings] = scenario.emergencyBody.split("\n");
+    return <><h2>{scenario.emergencyTitle}</h2><p>{intro}</p><div className={styles.warn}>{warnings.map((warning) => <div key={warning}>{warning}</div>)}</div></>;
+  }
   return <><h2>{scenario?.emergencyTitle || "Когда срочно звать помощь"}</h2><div className={styles.warn}><div><CircleAlert /><span>{scenario?.emergencyBody || "Позовите медицинскую сестру кнопкой вызова у кровати или обратитесь на пост."}</span></div></div></>;
 }
 
@@ -308,22 +312,17 @@ function HeadPhoto({ photoUrl, name, initials }: { photoUrl?: string | null; nam
 
 function ScenarioStart({ welcomeText, patientName, setPatientName, hasPersonalDataConsent, setHasPersonalDataConsent, onStart }: { welcomeText?: string; patientName: string; setPatientName: (name: string) => void; hasPersonalDataConsent: boolean; setHasPersonalDataConsent: (hasConsent: boolean) => void; onStart: (name: string) => void }) {
   const [hasTriedConsent, setHasTriedConsent] = useState(false);
-  if (welcomeText) return <form className={styles.scenarioStart} onSubmit={(event) => { event.preventDefault(); onStart(patientName.trim()); }}>
-    <img className={styles.welcomeLogo} src="/assets/iris-logo.jpg" alt="ИРИС" />
-    <p style={{ whiteSpace: "pre-line" }}>{welcomeText}</p>
-    <label className={styles.nameField}>Имя (необязательно)<input value={patientName} onChange={(event) => setPatientName(event.target.value)} autoComplete="off" maxLength={100} /></label>
-    <p>Имя используется только в этой вкладке и не отправляется на сервер.</p>
-    <button className={styles.startButton} type="submit">Продолжить</button>
-  </form>;
   const trimmedName = patientName.trim();
   const isValidName = welcomeText ? Boolean(trimmedName) : /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u.test(trimmedName);
   const showNameError = (patientName.length > 0 || hasTriedConsent) && !isValidName;
 
   return <form className={styles.scenarioStart} onSubmit={(event) => { event.preventDefault(); if (isValidName && hasPersonalDataConsent) onStart(trimmedName); }}>
+    {welcomeText && <img className={styles.welcomeLogo} src="/assets/iris-logo.jpg" alt="ИРИС" />}
     <div><h2>{welcomeText ? "ИРИС" : "Давайте познакомимся"}</h2><p style={{ whiteSpace: "pre-line" }}>{welcomeText || "Напишите, как к Вам обращаться, чтобы начать."}</p></div>
     <label className={styles.nameField}>{welcomeText ? "Как к Вам обращаться?" : "Ваше имя"}<input value={patientName} onChange={(event) => setPatientName(event.target.value)} autoComplete="name" maxLength={welcomeText ? 80 : 100} placeholder={welcomeText ? "Введите имя" : undefined} aria-invalid={showNameError} aria-describedby={showNameError ? "patient-name-error" : undefined} required /></label>
     {showNameError && <p className={styles.nameError} id="patient-name-error" role="alert">{trimmedName && !welcomeText ? "Введите имя буквами. Можно использовать пробел, дефис или апостроф." : "Введите имя, чтобы продолжить."}</p>}
     <label className={styles.consent}><input type="checkbox" checked={hasPersonalDataConsent} onChange={(event) => { if (event.target.checked && !isValidName) setHasTriedConsent(true); setHasPersonalDataConsent(event.target.checked); }} required /><span>{welcomeText ? "Я даю согласие на обработку персональных данных для персонализации сценария." : "Согласен на обработку персональных данных"}</span></label>
+    {welcomeText && <p>Имя используется только в этой вкладке и не отправляется на сервер.</p>}
     <button className={styles.startButton} type="submit" disabled={!isValidName || !hasPersonalDataConsent}>{welcomeText ? "Продолжить" : "Далее"}</button>
   </form>;
 }

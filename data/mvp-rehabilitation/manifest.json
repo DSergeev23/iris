@@ -1,9 +1,9 @@
 {
-  "source": "iris 2.0/app",
+  "source": "DSergeev23/iris_simple_mvp@dd0e81c046c94e76f671cab1d59a3c7e241e7d9e",
   "files": {
     "screens.json": {
-      "bytes": 36412,
-      "sha256": "edafd323c24e2af909eab98c505f35470f4c555002b5bbae16a78cea1f4f2f03"
+      "bytes": 36440,
+      "sha256": "c8ba7e3ee1d7da21d4eb61ab6d82c53f9f6a2fbd306bee111949a0fda7abfd15"
     },
     "privacy.html": {
       "bytes": 3872,
@@ -56,6 +56,14 @@
     "videos/Vstat so stula.mp4": {
       "bytes": 8922988,
       "sha256": "868bd96057a6ea33fc1f6edbd5f57c4f75498a49ef7399b7a9d9c3a70b0b14f1"
+    },
+    "department.json": {
+      "bytes": 3563,
+      "sha256": "2ffae9b2578b7cb62c0f0c595ef76ec2c53773f521c90d0b3d1c94ace00db59e"
+    },
+    "assets/pavlova-ekaterina-aleksandrovna.png": {
+      "bytes": 532902,
+      "sha256": "9c0292ec045a8bb939fe27ff9e8cdadd05af55e89c7df67ec27e3b8f4dff0f79"
     }
   }
 }

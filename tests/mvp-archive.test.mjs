@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildPlan } from "../scripts/import-mvp-archive.mjs";
 
 const screens = JSON.parse(readFileSync(new URL("../data/mvp-rehabilitation/screens.json", import.meta.url), "utf8"));
+const profile = JSON.parse(readFileSync(new URL("../data/mvp-rehabilitation/department.json", import.meta.url), "utf8"));
 const plan = buildPlan(screens);
+
+test("patient text is the pinned iris_simple_mvp version", () => {
+  const bytes = readFileSync(new URL("../data/mvp-rehabilitation/screens.json", import.meta.url));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "c8ba7e3ee1d7da21d4eb61ab6d82c53f9f6a2fbd306bee111949a0fda7abfd15");
+  assert.equal(profile.source, "DSergeev23/iris_simple_mvp@dd0e81c046c94e76f671cab1d59a3c7e241e7d9e");
+  assert.equal(profile.facts.length, 3);
+  assert.equal(profile.emergencyBody.split("\n").length, 5);
+});
 
 function normalizedTarget(next) {
   if (/^overall_satisfaction_[1-5]$/.test(next)) return "overall_satisfaction";
@@ -24,6 +34,7 @@ test("the archive is one complete patient route with all eight videos", () => {
   ]);
   assert.equal(plan.videos.length, 8);
   assert.equal(plan.steps.filter((step) => step.video).length, 16);
+  assert.equal(plan.videos.find((video) => video.filename === "Uprajneniya.mp4")?.firstScreen, "exercise_guidelines");
   assert.equal(plan.welcomeText, screens.start_prompt.text);
 });
 
