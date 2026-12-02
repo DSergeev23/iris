@@ -64,6 +64,7 @@ export function PortalClient({ departments, initialSlug, addressStatus, loadErro
   }, [view]);
 
   const media = department?.media ?? [];
+  const isArchiveScenario = department?.slug === "early-medical-rehabilitation";
   const hasVideo = media.some((item) => item.kind === "VIDEO");
   const hasHead = Boolean(department?.head?.name.trim());
   const initials = useMemo(() => {
@@ -170,17 +171,17 @@ export function PortalClient({ departments, initialSlug, addressStatus, loadErro
           </div>
         </header>
 
-        <section className={styles.grid}>
+        <section className={cx(styles.grid, !media.length && styles.gridNoMedia)}>
           <article className={cx(styles.card, styles.primaryCard, styles.glass, styles.noise)}>
             <div>
               <div className={styles.cardTitle}><Sparkles />Помощник пациента<Sparkles /></div>
               <div className={styles.irisMark}>{department.scenario?.welcomeText ? <img src="/assets/iris-logo.jpg" alt="ИРИС" /> : "И"}</div>
               <p className={styles.bigText}>Что Вам нужно сейчас?</p>
-              <p className={styles.mutedLight}>{department.scenario?.welcomeText ? "Выберите один из двух понятных путей." : department.scenario ? "Выберите подходящий путь." : "Сценарий пока недоступен."} Если плохо или боль усиливается, зовите медсестру.</p>
+              <p className={styles.mutedLight}>{department.scenario ? "Выберите подходящий путь." : "Сценарий пока недоступен."} Если плохо или боль усиливается, зовите медсестру.</p>
             </div>
             <div className={styles.actions}>
               {department.scenario && <ActionButton icon={<ClipboardList />} title="Помочь мне сориентироваться" body={department.scenario.description || "Подскажу, что делать на Вашем этапе"} onClick={() => open({ type: "steps" })} />}
-              {media.length ? <ActionButton icon={<Video />} title="Видео и памятки" body="Открыть сразу, без вопросов" onClick={() => open({ type: "media" })} /> : <p className={styles.emptyMedia}>Материалы пока не опубликованы.</p>}
+              {media.length > 0 && <ActionButton icon={<Video />} title="Видео и памятки" body="Открыть сразу, без вопросов" onClick={() => open({ type: "media" })} />}
             </div>
           </article>
 
@@ -191,13 +192,13 @@ export function PortalClient({ departments, initialSlug, addressStatus, loadErro
             </article>
             <article className={cx(styles.card, styles.emergencyCard, styles.glass, styles.noise)}>
               <div className={styles.leftCardTitle}><CircleAlert aria-hidden="true" />Если стало плохо</div>
-              <p className={styles.emergencyTitle}>{department.scenario?.welcomeText ? "Сразу позовите медсестру" : department.scenario?.emergencyTitle || "Сразу позовите медсестру"}</p>
-              <p className={styles.mutedLight}>{department.scenario?.welcomeText ? "Боль, одышка, головокружение, кровотечение, онемение или падение." : department.scenario?.emergencyBody || "Боль, одышка, головокружение, кровотечение, онемение или падение."}</p>
+              <p className={styles.emergencyTitle}>{isArchiveScenario ? "Сразу позовите медсестру" : department.scenario?.emergencyTitle || "Сразу позовите медсестру"}</p>
+              <p className={styles.mutedLight}>{isArchiveScenario ? "Боль, одышка, головокружение, кровотечение, онемение или падение." : department.scenario?.emergencyBody.split("\n")[0] || "При ухудшении самочувствия позовите персонал."}</p>
               <button className={styles.emergencyButton} onClick={() => open({ type: "emergency" })}>Что считать срочным</button>
             </article>
           </div>
 
-          <article className={cx(styles.card, styles.mediaCard, styles.glass, styles.noise)}>
+          {media.length > 0 && <article className={cx(styles.card, styles.mediaCard, styles.glass, styles.noise)}>
             <div>
               <div className={styles.cardTitle}><Sparkles />Медиатека<Sparkles /></div>
               <p className={styles.bigText}>{hasVideo ? "Короткие видео восстановления" : media.length ? "Памятки отделения" : "Видео и памятки"}</p>
@@ -207,10 +208,9 @@ export function PortalClient({ departments, initialSlug, addressStatus, loadErro
             </div>
             <div className={styles.mediaList}>
               {(department.scenario?.welcomeText || mediaExpanded ? media : media.slice(0, 5)).map((item) => <MediaRow key={item.id} item={item} onClick={() => openMediaItem(item)} />)}
-              {!media.length && <p className={styles.emptyMedia}>Материалы пока не опубликованы</p>}
               {media.length > 5 && !department.scenario?.welcomeText && <button type="button" className={styles.mediaExpand} aria-expanded={mediaExpanded} onClick={() => setMediaExpanded((current) => !current)}>{mediaExpanded ? "Свернуть материалы" : "Показать все материалы"}</button>}
             </div>
-          </article>
+          </article>}
         </section>
 
         <section className={cx(styles.departmentInfo, !hasHead && styles.departmentInfoSingle)} id="department-info">

@@ -13,7 +13,9 @@
     "db:migrate": "prisma migrate deploy",
     "import:mvp:check": "node scripts/import-mvp-archive.mjs --check",
     "import:mvp:apply": "node scripts/import-mvp-archive.mjs --apply",
-    "import:mvp:sync": "node scripts/import-mvp-archive.mjs --sync"
+    "import:mvp:sync": "node scripts/import-mvp-archive.mjs --sync",
+    "seed:demo:check": "node scripts/seed-demo-departments.mjs --check",
+    "seed:demo:apply": "node scripts/seed-demo-departments.mjs --apply"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.787.0",
